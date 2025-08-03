@@ -1,0 +1,965 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    /* Modern Gradient Background */
+    body {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        min-height: 100vh;
+        margin: 0;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    /* Glassmorphism Header */
+    .page-header {
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 16px;
+        padding: 30px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(31, 38, 135, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .page-header:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 40px rgba(31, 38, 135, 0.1);
+    }
+
+    .page-title {
+        font-size: 2.2rem;
+        color: #2d3748;
+        font-weight: 700;
+        margin: 0;
+        background: linear-gradient(90deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        letter-spacing: -0.5px;
+    }
+
+    .page-subtitle {
+        color: #4a5568;
+        margin-top: 10px;
+        font-size: 1rem;
+        font-weight: 500;
+        opacity: 0.85;
+    }
+
+    /* Modern Controls */
+    .controls-container {
+        display: flex;
+        margin-bottom: 30px;
+        gap: 15px;
+        flex-wrap: wrap;
+        animation: fadeInUp 0.6s ease-out forwards;
+        animation-delay: 0.2s;
+        opacity: 0;
+        align-items: center;
+    }
+
+    .search-input, .department-select, .status-select {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 12px;
+        padding: 14px 20px;
+        font-size: 15px;
+        color: #2d3748;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        font-family: inherit;
+    }
+
+    .search-input {
+        flex-grow: 1;
+        min-width: 300px;
+    }
+
+    .search-input:focus, .department-select:focus, .status-select:focus {
+        outline: none;
+        border: 1px solid rgba(102, 126, 234, 0.5);
+        background: rgba(255, 255, 255, 1);
+        box-shadow: 0 6px 30px rgba(102, 126, 234, 0.15);
+        transform: translateY(-2px);
+    }
+
+    .search-input:hover, .department-select:hover, .status-select:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 25px rgba(102, 126, 234, 0.1);
+    }
+
+    .search-input::placeholder {
+        color: rgba(75, 85, 99, 0.5);
+        font-weight: 400;
+    }
+
+    .department-select, .status-select {
+        min-width: 180px;
+        appearance: none;
+        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236671ea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right 15px center;
+        background-size: 16px;
+    }
+
+    /* Modern Buttons */
+    .btn-clear {
+        background: linear-gradient(145deg, #ff6b6b, #ff4d4d);
+        color: white;
+        padding: 14px 24px;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 600;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-clear:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+        background: linear-gradient(145deg, #ff5e5e, #ff3a3a);
+    }
+
+    .btn-clear:active {
+        transform: translateY(1px);
+    }
+
+    .btn-clear::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: 0.5s;
+    }
+
+    .btn-clear:hover::before {
+        left: 100%;
+    }
+
+    .bulk-delete-btn {
+        background: linear-gradient(145deg, #ff4757, #ff3742);
+        color: white;
+        border: none;
+        padding: 14px 24px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 600;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+        margin-left: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .bulk-delete-btn:hover:not(:disabled) {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(255, 71, 87, 0.4);
+        background: linear-gradient(145deg, #ff3d4e, #ff2636);
+    }
+
+    .bulk-delete-btn:disabled {
+        background: #e2e8f0;
+        color: #94a3b8;
+        cursor: not-allowed;
+        box-shadow: none;
+        transform: none !important;
+    }
+
+    /* Modern Table Design */
+    .table-container {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 8px 32px rgba(31, 38, 135, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        animation: fadeInUp 0.6s ease-out forwards;
+        animation-delay: 0.4s;
+        opacity: 0;
+    }
+
+    .table-container:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 40px rgba(31, 38, 135, 0.1);
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        background: transparent;
+    }
+
+    .table th {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+    .table th, .table td {
+        padding: 16px 20px;
+        text-align: left;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+        transition: all 0.3s ease;
+    }
+
+    .table th:first-child {
+        border-top-left-radius: 16px;
+    }
+
+    .table th:last-child {
+        border-top-right-radius: 16px;
+    }
+
+    .table tbody tr {
+        transition: all 0.3s ease;
+        position: relative;
+    }
+
+    .table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .table tbody tr:hover {
+        background: rgba(102, 126, 234, 0.05);
+    }
+
+    .table tbody tr:hover td {
+        color: #2d3748;
+    }
+
+    .table td {
+        color: #4a5568;
+        font-size: 0.95rem;
+    }
+
+    /* Status Badges */
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .status-ongoing {
+        background-color: rgba(40, 167, 69, 0.1);
+        color: #28a745;
+    }
+
+    .status-completed {
+        background-color: rgba(220, 53, 69, 0.1);
+        color: #dc3545;
+    }
+
+    /* ADD THIS NEW STYLE FOR THE UPCOMING BADGE */
+    .status-upcoming {
+        background-color: rgba(102, 126, 234, 0.1);
+        color: #667eea;
+    }
+
+    /* Action Buttons */
+    .actions-cell > div {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .delete-btn {
+        border: none;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, #ff4757, #ff3742);
+        color: white;
+        box-shadow: 0 2px 10px rgba(255, 71, 87, 0.2);
+    }
+
+    .delete-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+    }
+
+    /* New View Button Styling */
+    .view-btn {
+        border: none;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        box-shadow: 0 2px 10px rgba(102, 126, 234, 0.2);
+    }
+
+    .view-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        background: linear-gradient(135deg, #5a67d8, #6b46c1);
+    }
+
+    /* Checkbox Styling */
+    .intern-checkbox {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: #667eea;
+        margin-right: 10px;
+        transition: all 0.2s ease;
+    }
+
+    .intern-checkbox:hover {
+        transform: scale(1.1);
+    }
+
+    /* No Results State */
+    .no-results {
+        text-align: center;
+        padding: 60px 40px;
+        color: #4a5568;
+        font-size: 1.1rem;
+        font-style: italic;
+        background: linear-gradient(45deg, rgba(102, 126, 234, 0.03), rgba(118, 75, 162, 0.03));
+    }
+
+    /* Success Message */
+    .delete-success-message {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #28a745, #20c997);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 12px;
+        box-shadow: 0 8px 32px rgba(40, 167, 69, 0.3);
+        z-index: 1000;
+        font-family: inherit;
+        font-size: 0.95rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    /* Animations */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes slideInFromLeft {
+        from {
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .controls-container {
+            flex-direction: column;
+        }
+
+        .search-input, .department-select, .status-select {
+            width: 100%;
+            min-width: auto;
+        }
+
+        .bulk-delete-btn {
+            margin-left: 0;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .page-title {
+            font-size: 1.8rem;
+        }
+
+        .table th, .table td {
+            padding: 12px 15px;
+            font-size: 0.9rem;
+        }
+
+        .delete-btn, .view-btn {
+            padding: 6px 10px;
+            font-size: 0.8rem;
+        }
+
+        .actions-cell > div {
+            flex-direction: column;
+            gap: 6px;
+        }
+    }
+
+    /* Custom Scrollbar */
+    .table-container::-webkit-scrollbar {
+        height: 8px;
+        width: 8px;
+    }
+
+    .table-container::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.05);
+        border-radius: 4px;
+    }
+
+    .table-container::-webkit-scrollbar-thumb {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 4px;
+    }
+</style>
+
+<div class="page-header">
+    <h1 class="page-title">Intern Management</h1>
+    <p class="page-subtitle">View and manage all registered interns</p>
+</div>
+
+<div class="controls-container">
+    <input type="text"
+           id="searchInput"
+           class="search-input"
+           placeholder="🔍 Search by name, email, college, course..."
+           onkeyup="searchTable()">
+    <select id="departmentSelect" class="department-select" onchange="filterByDepartment()">
+        <option value="">🏢 All Departments</option>
+        <option value="IT">⚙️ IT</option>
+        <option value="Marketing">📢 Marketing</option>
+        <option value="Sales">💼 Sales</option>
+        <option value="HR">👥 HR</option>
+        <option value="Finance">💰 Finance</option>
+        <option value="Operations">🔧 Operations</option>
+        <option value="Design">🎨 Design</option>
+        <option value="Product">📱 Product</option>
+    </select>
+    <select id="statusSelect" class="status-select" onchange="filterByStatus()">
+        <option value="">📊 All Status</option>
+        <option value="upcoming">🔵 Upcoming</option> <option value="ongoing">🟢 Ongoing</option>
+        <option value="completed">🔴 Completed</option>
+    </select>
+    <button class="btn-clear" onclick="clearFilters()">
+        <span>✨</span> Clear Filters
+    </button>
+    <button class="bulk-delete-btn" id="deleteSelectedBtn" onclick="deleteSelectedInterns()" disabled>
+        <span>🗑️</span> Delete Selected
+    </button>
+</div>
+
+<div class="table-container">
+    <table class="table" id="internTable">
+        <thead>
+            <tr>
+                <th class="actions-header">
+                    Select
+                </th>
+                <th>👤 Name</th>
+                <th>📧 Email</th>
+                <th>📱 Phone</th>
+                <th>🏢 Department</th>
+                <th>🎓 College</th>
+                <th>📚 Course</th>
+                <th>📅 Start Date</th>
+                <th>📅 End Date</th>
+                <th>📊 Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for intern in interns %}
+            <tr>
+                <td class="actions-cell">
+                    <div>
+                        <input type="checkbox" class="intern-checkbox" onchange="updateDeleteButtonState()">
+                    </div>
+                </td>
+                <td>{{ intern.name }}</td>
+                <td>{{ intern.email }}</td>
+                <td>{{ intern.phone }}</td>
+                <td>{{ intern.department }}</td>
+                <td>{{ intern.college }}</td>
+                <td>{{ intern.degree }}</td>
+                <td>{{ intern.start_date.strftime('%d-%m-%Y') }}</td>
+                <td>{{ intern.end_date.strftime('%d-%m-%Y') if intern.end_date else '-' }}</td>
+                <td>
+                    {% if intern.start_date > today %}
+                        <span class="status-badge status-upcoming">Upcoming</span>
+                    {% elif not intern.end_date or intern.end_date >= today %}
+                        <span class="status-badge status-ongoing">Ongoing</span>
+                    {% else %}
+                        <span class="status-badge status-completed">Completed</span>
+                    {% endif %}
+                </td>
+
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="11" class="no-results">
+                    📋 No interns registered yet<br>
+                    <small style="opacity: 0.7; margin-top: 10px; display: block;">Start by adding your first intern to the system</small>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<script>
+function searchTable() {
+    const input = document.getElementById("searchInput");
+    const filter = input.value.toLowerCase();
+    const table = document.getElementById("internTable");
+    const tbody = table.querySelector("tbody");
+    const tr = table.getElementsByTagName("tr");
+
+    // Add filtering visual feedback
+    tbody.classList.add("filtering");
+
+    setTimeout(() => {
+        let visibleCount = 0;
+
+        for (let i = 1; i < tr.length; i++) {
+           const name = tr[i].getElementsByTagName("td")[1]?.textContent.toLowerCase() || "";
+           const email = tr[i].getElementsByTagName("td")[2]?.textContent.toLowerCase() || "";
+           const college = tr[i].getElementsByTagName("td")[5]?.textContent.toLowerCase() || "";
+           const course = tr[i].getElementsByTagName("td")[6]?.textContent.toLowerCase() || "";
+           const startDate = tr[i].getElementsByTagName("td")[7]?.textContent.toLowerCase() || "";
+           const endDate = tr[i].getElementsByTagName("td")[8]?.textContent.toLowerCase() || "";
+           const status = tr[i].getElementsByTagName("td")[9]?.textContent.toLowerCase() || "";
+
+           if (name.includes(filter) ||
+               email.includes(filter) ||
+               college.includes(filter) ||
+               course.includes(filter) ||
+               startDate.includes(filter) ||
+               endDate.includes(filter) ||
+               status.includes(filter)) {
+                tr[i].style.display = "";
+                tr[i].style.animation = `slideInFromLeft 0.4s ease-out forwards`;
+                tr[i].style.animationDelay = `${visibleCount * 0.05}s`;
+                visibleCount++;
+            } else {
+                tr[i].style.display = "none";
+            }
+        }
+
+        tbody.classList.remove("filtering");
+
+        // Add visual feedback for search input
+        if (filter) {
+            input.style.border = "2px solid #28a745";
+            input.style.boxShadow = "0 8px 25px rgba(40, 167, 69, 0.3)";
+        } else {
+            input.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+            input.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+        }
+    }, 150);
+}
+
+function filterByDepartment() {
+    const select = document.getElementById("departmentSelect");
+    const selectedDept = select.value.toLowerCase();
+    const table = document.getElementById("internTable");
+    const tbody = table.querySelector("tbody");
+    const tr = table.getElementsByTagName("tr");
+
+    // Add filtering visual feedback
+    tbody.classList.add("filtering");
+
+    setTimeout(() => {
+        let visibleCount = 0;
+
+        for (let i = 1; i < tr.length; i++) {
+            // Index 4 is Department
+            const dept = tr[i].getElementsByTagName("td")[4]?.textContent.toLowerCase() || "";
+
+            if (selectedDept === "" || dept.includes(selectedDept)) {
+                tr[i].style.display = "";
+                tr[i].style.animation = `slideInFromLeft 0.4s ease-out forwards`;
+                tr[i].style.animationDelay = `${visibleCount * 0.05}s`;
+                visibleCount++;
+            } else {
+                tr[i].style.display = "none";
+            }
+        }
+
+        tbody.classList.remove("filtering");
+
+        // Add visual feedback for select
+        if (selectedDept) {
+            select.style.border = "2px solid #17a2b8";
+            select.style.boxShadow = "0 8px 25px rgba(23, 162, 184, 0.3)";
+        } else {
+            select.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+            select.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+        }
+    }, 150);
+}
+
+function filterByStatus() {
+    const select = document.getElementById("statusSelect");
+    const selectedStatus = select.value.toLowerCase();
+    const table = document.getElementById("internTable");
+    const tbody = table.querySelector("tbody");
+    const tr = table.getElementsByTagName("tr");
+
+    // Add filtering visual feedback
+    tbody.classList.add("filtering");
+
+    setTimeout(() => {
+        let visibleCount = 0;
+
+        for (let i = 1; i < tr.length; i++) {
+            // Index 9 is Status
+            const statusCell = tr[i].getElementsByTagName("td")[9];
+            const status = statusCell?.textContent.toLowerCase().trim() || "";
+
+            let showRow = false;
+            if (selectedStatus === "" || selectedStatus === "all") {
+                showRow = true;
+            } else if (selectedStatus === "ongoing" && status.includes("ongoing")) {
+                showRow = true;
+            } else if (selectedStatus === "completed" && status.includes("completed")) {
+                showRow = true;
+            } else if (selectedStatus === "upcoming" && status.includes("upcoming")) {
+                showRow = true;
+            }
+
+            if (showRow) {
+                tr[i].style.display = "";
+                tr[i].style.animation = `slideInFromLeft 0.4s ease-out forwards`;
+                tr[i].style.animationDelay = `${visibleCount * 0.05}s`;
+                visibleCount++;
+            } else {
+                tr[i].style.display = "none";
+            }
+        }
+
+        tbody.classList.remove("filtering");
+
+        // Add visual feedback for select
+        if (selectedStatus) {
+            select.style.border = "2px solid #667eea";
+            select.style.boxShadow = "0 8px 25px rgba(102, 126, 234, 0.3)";
+        } else {
+            select.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+            select.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+        }
+    }, 150);
+}
+
+
+function clearFilters() {
+    const searchInput = document.getElementById("searchInput");
+    const departmentSelect = document.getElementById("departmentSelect");
+    const statusSelect = document.getElementById("statusSelect");
+    const table = document.getElementById("internTable");
+    const tbody = table.querySelector("tbody");
+    const tr = table.getElementsByTagName("tr");
+
+    // Clear inputs with animation
+    searchInput.value = "";
+    departmentSelect.selectedIndex = 0;
+    statusSelect.selectedIndex = 0;
+
+    // Reset input styles
+    searchInput.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+    searchInput.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+    departmentSelect.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+    departmentSelect.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+    statusSelect.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+    statusSelect.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.1)";
+
+    // Add clearing animation
+    tbody.classList.add("filtering");
+
+    setTimeout(() => {
+        for (let i = 1; i < tr.length; i++) {
+            tr[i].style.display = "";
+            tr[i].style.animation = `slideInFromLeft 0.4s ease-out forwards`;
+            tr[i].style.animationDelay = `${(i-1) * 0.05}s`;
+        }
+        tbody.classList.remove("filtering");
+    }, 150);
+
+    // Button feedback animation
+    const button = event.target;
+    button.style.transform = "translateY(-2px) scale(0.95)";
+    setTimeout(() => {
+        button.style.transform = "";
+    }, 150);
+}
+
+// New View function
+function viewIntern(button) {
+    const row = button.closest('tr');
+    const internName = row.getElementsByTagName('td')[1]?.textContent || 'Unknown';
+    const internEmail = row.getElementsByTagName('td')[2]?.textContent || '';
+
+    // You can redirect to a view page or open a modal
+    // Example: Redirect to view page
+    window.location.href = `/view-intern?email=${encodeURIComponent(internEmail)}`;
+
+    // Alternative: You could also open a modal or show details inline
+    // showInternModal(internEmail);
+}
+
+// Delete functionality with backend integration
+async function deleteIntern(button) {
+    const row = button.closest('tr');
+    const internName = row.getElementsByTagName('td')[1]?.textContent || 'Unknown';
+    const internEmail = row.getElementsByTagName('td')[2]?.textContent || '';
+
+    // Create confirmation dialog
+    const confirmDelete = confirm(`Are you sure you want to delete intern "${internName}" (${internEmail})?\n\nThis action cannot be undone.`);
+
+    if (confirmDelete) {
+        try {
+            // Disable button to prevent multiple clicks
+            button.disabled = true;
+            button.innerHTML = '⏳ Deleting...';
+
+            // Make API call to delete intern
+            const response = await fetch('/delete-intern', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: internEmail // Using email as identifier
+                })
+            });
+
+            if (response.ok) {
+                // Add deletion animation
+                row.style.transition = 'all 0.5s ease-out';
+                row.style.transform = 'translateX(-100%)';
+                row.style.opacity = '0';
+                row.style.backgroundColor = '#ff4757';
+
+                // Remove row after animation
+                setTimeout(() => {
+                    row.remove();
+                    updateDeleteButtonState();
+                    showDeleteSuccessMessage(internName);
+                }, 500);
+            } else {
+                // Handle error
+                const errorData = await response.json();
+                alert(`Error deleting intern: ${errorData.message || 'Unknown error'}`);
+
+                // Re-enable button
+                button.disabled = false;
+                button.innerHTML = '🗑️ Delete';
+            }
+        } catch (error) {
+            console.error('Error deleting intern:', error);
+            alert('Error deleting intern. Please try again.');
+
+            // Re-enable button
+            button.disabled = false;
+            button.innerHTML = '🗑️ Delete';
+        }
+    }
+}
+
+async function deleteSelectedInterns() {
+    const checkboxes = document.querySelectorAll('.intern-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+        alert('Please select at least one intern to delete.');
+        return;
+    }
+
+    const internData = Array.from(checkboxes).map(checkbox => {
+        const row = checkbox.closest('tr');
+        return {
+            name: row.getElementsByTagName('td')[1]?.textContent || 'Unknown',
+            email: row.getElementsByTagName('td')[2]?.textContent || ''
+        };
+    });
+
+    const internNames = internData.map(intern => intern.name);
+    const confirmMessage = `Are you sure you want to delete ${checkboxes.length} intern(s)?\n\nInterns to be deleted:\n${internNames.join('\n')}\n\nThis action cannot be undone.`;
+
+    if (confirm(confirmMessage)) {
+        try {
+            // Disable delete button
+            const deleteButton = document.getElementById('deleteSelectedBtn');
+            deleteButton.disabled = true;
+            deleteButton.innerHTML = '⏳ Deleting...';
+
+            // Make API call to delete multiple interns
+            const response = await fetch('/delete-interns-bulk', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    emails: internData.map(intern => intern.email)
+                })
+            });
+
+            if (response.ok) {
+                let deletedCount = 0;
+
+                checkboxes.forEach((checkbox, index) => {
+                    const row = checkbox.closest('tr');
+
+                    setTimeout(() => {
+                        row.style.transition = 'all 0.5s ease-out';
+                        row.style.transform = 'translateX(-100%)';
+                        row.style.opacity = '0';
+                        row.style.backgroundColor = '#ff4757';
+
+                        setTimeout(() => {
+                            row.remove();
+                            deletedCount++;
+
+                            if (deletedCount === checkboxes.length) {
+                                updateDeleteButtonState();
+                                showDeleteSuccessMessage(`${deletedCount} intern(s)`);
+                            }
+                        }, 500);
+                    }, index * 100);
+                });
+            } else {
+                // Handle error
+                const errorData = await response.json();
+                alert(`Error deleting interns: ${errorData.message || 'Unknown error'}`);
+
+                // Re-enable button
+                deleteButton.disabled = false;
+                updateDeleteButtonState();
+            }
+        } catch (error) {
+            console.error('Error deleting interns:', error);
+            alert('Error deleting interns. Please try again.');
+
+            // Re-enable button
+            const deleteButton = document.getElementById('deleteSelectedBtn');
+            deleteButton.disabled = false;
+            updateDeleteButtonState();
+        }
+    }
+}
+
+function showDeleteSuccessMessage(internInfo) {
+    // Create success message element
+    const message = document.createElement('div');
+    message.className = 'delete-success-message';
+    message.innerHTML = `
+        <div class="success-content">
+            <span class="success-icon">✓</span>
+            <span class="success-text">Successfully deleted ${internInfo}</span>
+        </div>
+    `;
+
+    message.style.animation = 'slideInFromRight 0.5s ease-out forwards';
+    document.body.appendChild(message);
+
+    // Remove message after 3 seconds
+    setTimeout(() => {
+        message.style.animation = 'slideOutToRight 0.5s ease-out forwards';
+        setTimeout(() => {
+            if (document.body.contains(message)) {
+                document.body.removeChild(message);
+            }
+        }, 500);
+    }, 3000);
+}
+
+function editIntern(button) {
+    const row = button.closest('tr');
+    const internEmail = row.getElementsByTagName('td')[2]?.textContent || '';
+    console.log('Editing intern with email:', internEmail); // Debugging line
+
+    // Redirect to edit page
+    window.location.href = `/edit-intern?email=${encodeURIComponent(internEmail)}`;
+}
+
+function updateDeleteButtonState() {
+    const deleteButton = document.getElementById('deleteSelectedBtn');
+    const checkedCheckboxes = document.querySelectorAll('.intern-checkbox:checked');
+
+    if (deleteButton) {
+        if (checkedCheckboxes.length > 0) {
+            deleteButton.disabled = false;
+            deleteButton.innerHTML = `🗑️ Delete Selected (${checkedCheckboxes.length})`;
+        } else {
+            deleteButton.disabled = true;
+            deleteButton.innerHTML = '🗑️ Delete Selected';
+        }
+    }
+}
+
+// Enhanced page load animations
+document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.table tbody tr');
+    rows.forEach((row, index) => {
+        row.style.animationDelay = `${0.6 + (index * 0.1)}s`;
+    });
+
+    // Add hover effects
+    const interactiveElements = document.querySelectorAll('.search-input, .department-select, .btn-clear, .bulk-delete-btn, .table tbody tr');
+    interactiveElements.forEach(element => {
+        element.addEventListener('mouseenter', function() {
+            this.style.transition = 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+        });
+    });
+
+    // Add event listeners for checkboxes
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('intern-checkbox')) {
+            updateDeleteButtonState();
+        }
+    });
+
+    // Initialize delete button state
+    updateDeleteButtonState();
+});
+</script>
+{% endblock %}

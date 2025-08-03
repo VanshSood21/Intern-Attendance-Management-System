@@ -1,0 +1,665 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Mark Attendance</h1>
+    <p class="page-subtitle">Mark attendance for interns - <span id="currentDate"></span></p>
+</div>
+
+<div class="unified-tab">
+    <div class="search-section">
+        <div class="search-container">
+            <input type="text" id="internSearch" placeholder="Search interns by name, department, or email..."
+                   class="search-input">
+            <div class="search-icon">🔍</div>
+        </div>
+        <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div class="buttons-section">
+        <button id="showPresent" class="btn-3d btn-present">Show Present</button>
+        <button id="showAbsent" class="btn-3d btn-absent">Show Absent</button>
+        <button id="showClockedIn" class="btn-3d btn-clockedin">View Punched In</button>
+        <button id="clearAll" class="btn-3d btn-clear">Show All</button>
+    </div>
+</div>
+
+<div id="internsContainer" class="interns-grid">
+    {# MODIFIED: This loop now filters to show only currently active interns.
+       An intern is active if their start_date is today or in the past,
+       and their end_date is today or in the future.
+    #}
+    {% for intern in interns if intern.start_date <= today and intern.end_date >= today %}
+    <div class="attendance-card intern-card" data-name="{{ intern.name.lower() }}"
+         data-department="{{ intern.department.lower() }}" data-email="{{ intern.email.lower() }}">
+        <div class="intern-info">
+            <h4 class="intern-name">{{ intern.name }}</h4>
+            <p class="intern-detail"><span class="detail-label">Department:</span> {{ intern.department }}</p>
+            <p class="intern-detail"><span class="detail-label">Email:</span> {{ intern.email }}</p>
+            {% if intern.id in today_attendance %}
+                <p class="intern-status">
+                    <span class="detail-label">Status:</span>
+                    {% if today_attendance[intern.id].status == 'absent' %}
+                        <span class="status-badge status-absent">Absent</span>
+                    {% elif today_attendance[intern.id].check_in_time and today_attendance[intern.id].check_out_time %}
+                        <span class="status-badge status-present">Present</span>
+                    {% else %}
+                        <span class="status-badge status-pending">Punched In</span>
+                    {% endif %}
+                </p>
+                {% if today_attendance[intern.id].check_in_time %}
+                    <p class="intern-detail"><span class="detail-label">Punch-in:</span> {{ today_attendance[intern.id].check_in_time.strftime('%H:%M') }}</p>
+                {% endif %}
+                {% if today_attendance[intern.id].check_out_time %}
+                    <p class="intern-detail"><span class="detail-label">Punch-out:</span> {{ today_attendance[intern.id].check_out_time.strftime('%H:%M') }}</p>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <div class="attendance-actions">
+            {% if intern.id not in today_attendance %}
+                <form method="POST" class="attendance-form">
+                    <input type="hidden" name="intern_id" value="{{ intern.id }}">
+                    <input type="hidden" name="use_current_time" value="true" class="use-current-time-field">
+                    <select name="status" class="status-select" required>
+                        <option value="">Select Status</option>
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                    </select>
+
+                    <div class="time-options-container">
+                        <div class="current-time-display">
+                            <span class="time-label">Current Time:</span>
+                            <span class="current-time-value"></span>
+                        </div>
+
+                        <div class="manual-time-toggle">
+                            <label class="toggle-switch">
+                                <input type="checkbox" class="manual-time-checkbox">
+                                <span class="toggle-slider"></span>
+                                <span class="toggle-label">Set Manual Time</span>
+                            </label>
+                        </div>
+
+                        <div class="manual-time-container">
+                            <select name="check_in_hour" class="time-select">
+                                {% for h in range(1, 13) %}
+                                <option value="{{ h }}">{{ "{:02d}".format(h) }}</option>
+                                {% endfor %}
+                            </select>
+                            <span class="time-separator">:</span>
+                            <select name="check_in_minute" class="time-select">
+                                {% for m in range(0, 60) %}
+                                <option value="{{ m }}">{{ "{:02d}".format(m) }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="check_in_ampm" class="time-select">
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-3d btn-mark">Mark</button>
+                </form>
+            {% else %}
+                {% if today_attendance[intern.id].status == 'absent' %}
+                    <span class="completed-badge">✓ Completed</span>
+                {% elif today_attendance[intern.id].check_in_time and today_attendance[intern.id].check_out_time %}
+                    <span class="completed-badge">✓ Completed</span>
+                {% elif today_attendance[intern.id].check_in_time and not today_attendance[intern.id].check_out_time %}
+                    <a href="{{ url_for('check_out', intern_id=intern.id) }}" class="btn-3d btn-clockout">Punch Out</a>
+                {% else %}
+                    <span class="completed-badge">✓ Completed</span>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if not interns %}
+<div class="no-interns-container">
+    <div class="no-interns-content">
+        <h3>No interns registered</h3>
+        <p>Add some interns first to mark their attendance.</p>
+        <a href="{{ url_for('add_intern') }}" class="btn-3d btn-add-intern">Add New Intern</a>
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Function to update the current date
+    function updateCurrentDate() {
+        const now = new Date();
+        const options = {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        };
+        const dateString = now.toLocaleDateString('en-US', options);
+        document.getElementById('currentDate').textContent = dateString;
+    }
+
+    // Function to update current time displays
+    function updateCurrentTime() {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('en-US', {
+            hour12: true,
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        document.querySelectorAll('.current-time-value').forEach(element => {
+            element.textContent = timeString;
+        });
+    }
+
+    // NEW: Function to set manual time fields to current time
+    function setManualTimeToCurrentTime(form) {
+        const now = new Date();
+        const hour12 = now.getHours() % 12 || 12;
+        const minute = now.getMinutes();
+        const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
+
+        form.querySelector('select[name="check_in_hour"]').value = hour12;
+        form.querySelector('select[name="check_in_minute"]').value = minute;
+        form.querySelector('select[name="check_in_ampm"]').value = ampm;
+    }
+
+    // Initialize all manual time fields to current time on page load
+    document.querySelectorAll('.attendance-form').forEach(form => {
+        setManualTimeToCurrentTime(form);
+    });
+
+    // Update date immediately when page loads
+    updateCurrentDate();
+    updateCurrentTime();
+
+    // Update date every minute and time every second
+    setInterval(updateCurrentDate, 60000);
+    setInterval(updateCurrentTime, 1000);
+
+    // Update manual time fields every minute to keep them current
+    setInterval(() => {
+        document.querySelectorAll('.attendance-form').forEach(form => {
+            const checkbox = form.querySelector('.manual-time-checkbox');
+            // Only update if manual time is not currently being used
+            if (!checkbox.checked) {
+                setManualTimeToCurrentTime(form);
+            }
+        });
+    }, 60000);
+
+    const searchInput = document.getElementById('internSearch');
+    const searchResults = document.getElementById('searchResults');
+    const internCards = document.querySelectorAll('.intern-card');
+    const totalInterns = internCards.length;
+
+    function filterNumericalInput(input) {
+        return input.replace(/[0-9]/g, '');
+    }
+
+    searchInput.addEventListener('input', function(e) {
+        const originalValue = e.target.value;
+        const filteredValue = filterNumericalInput(originalValue);
+        if (originalValue !== filteredValue) {
+            e.target.value = filteredValue;
+        }
+        performSearch();
+    });
+
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key >= '0' && e.key <= '9') {
+            e.preventDefault();
+        }
+    });
+
+    function performSearch() {
+        const searchTerm = searchInput.value.toLowerCase().trim();
+        let visibleCount = 0;
+        internCards.forEach(card => {
+            const name = card.getAttribute('data-name');
+            const department = card.getAttribute('data-department');
+            const email = card.getAttribute('data-email');
+            if (searchTerm === '' || name.includes(searchTerm) || department.includes(searchTerm) || email.includes(searchTerm)) {
+                card.style.display = 'block';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+        if (searchTerm === '') {
+            searchResults.textContent = '';
+            searchResults.className = 'search-results';
+        } else if (visibleCount === 0) {
+            searchResults.textContent = 'No interns found matching your search.';
+            searchResults.className = 'search-results error';
+        } else {
+            searchResults.textContent = `Showing ${visibleCount} of ${totalInterns} interns.`;
+            searchResults.className = 'search-results success';
+        }
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+            e.preventDefault();
+            searchInput.focus();
+        }
+    });
+
+    searchInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            searchInput.value = '';
+            performSearch();
+        }
+    });
+
+    // MODIFIED: Event listener for showing/hiding time options
+    document.querySelectorAll('.status-select').forEach(select => {
+        select.addEventListener('change', function() {
+            const form = this.closest('.attendance-form');
+            const timeOptionsContainer = form.querySelector('.time-options-container');
+            const manualTimeContainer = form.querySelector('.manual-time-container');
+            const manualTimeCheckbox = form.querySelector('.manual-time-checkbox');
+
+            if (this.value === 'present') {
+                timeOptionsContainer.style.display = 'block';
+                // Reset manual time checkbox and hide manual time inputs
+                manualTimeCheckbox.checked = false;
+                manualTimeContainer.style.display = 'none';
+                form.querySelector('.use-current-time-field').value = 'true';
+                // FIXED: Ensure manual time fields are set to current time when present is selected
+                setManualTimeToCurrentTime(form);
+            } else {
+                timeOptionsContainer.style.display = 'none';
+                manualTimeContainer.style.display = 'none';
+            }
+        });
+    });
+
+    // MODIFIED: Event listener for manual time toggle
+    document.querySelectorAll('.manual-time-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            const form = this.closest('.attendance-form');
+            const manualTimeContainer = form.querySelector('.manual-time-container');
+            const useCurrentTimeField = form.querySelector('.use-current-time-field');
+
+            if (this.checked) {
+                manualTimeContainer.style.display = 'flex';
+                useCurrentTimeField.value = 'false';
+                // Set manual time to current time as default when toggling on
+                setManualTimeToCurrentTime(form);
+            } else {
+                manualTimeContainer.style.display = 'none';
+                useCurrentTimeField.value = 'true';
+                // FIXED: Update manual time fields to current time when toggling off
+                setManualTimeToCurrentTime(form);
+            }
+        });
+    });
+
+    document.getElementById('showPresent').addEventListener('click', function() {
+        internCards.forEach(card => {
+            const status = card.querySelector('.status-badge.status-present');
+            card.style.display = status ? 'block' : 'none';
+        });
+    });
+
+    document.getElementById('showAbsent').addEventListener('click', function() {
+        internCards.forEach(card => {
+            const status = card.querySelector('.status-badge.status-absent');
+            card.style.display = status ? 'block' : 'none';
+        });
+    });
+
+    document.getElementById('showClockedIn').addEventListener('click', function() {
+        internCards.forEach(card => {
+            const status = card.querySelector('.status-badge.status-pending');
+            card.style.display = status ? 'block' : 'none';
+        });
+    });
+
+    document.getElementById('clearAll').addEventListener('click', function() {
+        internCards.forEach(card => {
+            card.style.display = 'block';
+        });
+        searchInput.value = '';
+        searchResults.textContent = '';
+        searchResults.className = 'search-results';
+    });
+});
+</script>
+
+<style>
+    /* Pleasant Background Gradient */
+    body {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        margin: 0;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .page-header {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        animation: fadeInUp 0.6s ease-out forwards;
+    }
+
+    .page-header:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .page-title {
+        font-size: 32px;
+        color: #2d3748;
+        font-weight: 700;
+        margin: 0;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .page-subtitle {
+        color: #4a5568;
+        margin-top: 8px;
+        font-size: 16px;
+    }
+
+    #currentDate {
+        font-weight: 600;
+        color: #667eea;
+    }
+
+    /* UNIFIED TAB */
+    .unified-tab {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        gap: 25px;
+    }
+
+    /* Search Section */
+    .search-container {
+        position: relative;
+        width: 100%;
+        max-width: 500px;
+        margin: 0 auto;
+    }
+
+    .search-input {
+        width: 100%;
+        padding: 15px 50px 15px 20px;
+        font-size: 16px;
+        border: 2px solid rgba(102, 126, 234, 0.2);
+        border-radius: 25px;
+        background: rgba(255, 255, 255, 0.9);
+        box-sizing: border-box;
+    }
+
+    .search-icon {
+        position: absolute;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+    .search-results {
+        text-align: center;
+        margin-top: 10px;
+    }
+
+    .search-results.success { color: #10b981; }
+    .search-results.error { color: #ef4444; }
+
+    /* Buttons Section */
+    .buttons-section {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+
+    .btn-3d {
+        background: linear-gradient(145deg, #4CAF50, #45a049);
+        border: none;
+        color: white;
+        padding: 14px 28px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border-radius: 25px;
+        box-shadow: 0 6px 20px rgba(76, 175, 80, 0.3);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .btn-3d:hover { transform: translateY(-3px); }
+    .btn-present { background: linear-gradient(145deg, #28a745, #20c997); }
+    .btn-absent { background: linear-gradient(145deg, #dc3545, #fd7e14); }
+    .btn-clockedin { background: linear-gradient(145deg, #fd7e14, #f39c12); }
+    .btn-clear { background: linear-gradient(145deg, #ffc107, #e0a800); color: #212529; }
+    .btn-mark { background: linear-gradient(145deg, #007bff, #0056b3); min-width: 80px; height: 48px;}
+    .btn-clockout { background: linear-gradient(145deg, #17a2b8, #138496); }
+
+    /* Interns Grid */
+    .interns-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 20px;
+    }
+
+    .attendance-card {
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .intern-name {
+        font-size: 20px;
+        font-weight: 700;
+        color: #2d3748;
+    }
+
+    .status-badge {
+        padding: 1px 8px;
+        border-radius: 15px;
+        color: white;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .status-present { background: linear-gradient(135deg, #28a745, #20c997); }
+    .status-absent { background: linear-gradient(135deg, #dc3545, #fd7e14); }
+    .status-pending { background: linear-gradient(135deg, #ffc107, #fd7e14); color: #212529; }
+
+    /* MODIFIED: Attendance Actions & Form Styling */
+    .attendance-actions {
+        margin-top: auto;
+        padding-top: 15px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .attendance-form {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        align-items: center;
+        width: 100%;
+    }
+
+    .status-select {
+        padding: 10px;
+        border: 2px solid rgba(102, 126, 234, 0.2);
+        border-radius: 12px;
+        background: #fff;
+        height: 48px;
+        width: 100%;
+        max-width: 200px;
+    }
+
+    /* NEW: Time Options Container */
+    .time-options-container {
+        display: none;
+        flex-direction: column;
+        gap: 15px;
+        align-items: center;
+        width: 100%;
+        background: rgba(102, 126, 234, 0.05);
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid rgba(102, 126, 234, 0.1);
+    }
+
+    .current-time-display {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        color: #4a5568;
+    }
+
+    .time-label {
+        font-weight: 600;
+    }
+
+    .current-time-value {
+        font-weight: 700;
+        color: #667eea;
+        background: rgba(255, 255, 255, 0.8);
+        padding: 4px 8px;
+        border-radius: 6px;
+    }
+
+    /* NEW: Toggle Switch for Manual Time */
+    .manual-time-toggle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .toggle-switch {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        font-size: 14px;
+        color: #4a5568;
+    }
+
+    .toggle-switch input[type="checkbox"] {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .toggle-slider {
+        position: relative;
+        width: 50px;
+        height: 24px;
+        background-color: #ccc;
+        border-radius: 24px;
+        transition: 0.3s;
+        margin-right: 8px;
+    }
+
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 20px;
+        width: 20px;
+        left: 2px;
+        bottom: 2px;
+        background-color: white;
+        border-radius: 50%;
+        transition: 0.3s;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+        background-color: #667eea;
+    }
+
+    .toggle-switch input:checked + .toggle-slider:before {
+        transform: translateX(26px);
+    }
+
+    .manual-time-container {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        background-color: rgba(255, 255, 255, 0.9);
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(102, 126, 234, 0.2);
+    }
+
+    .time-select {
+        padding: 8px;
+        min-width: auto;
+        height: 40px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        background: #fff;
+    }
+
+    .time-separator {
+        font-weight: bold;
+        color: #4a5568;
+        font-size: 18px;
+    }
+
+    .completed-badge {
+        color: #10b981;
+        font-weight: 600;
+        padding: 12px 20px;
+        background: rgba(16, 185, 129, 0.1);
+        border-radius: 12px;
+    }
+
+    /* No Interns Styling */
+    .no-interns-container { text-align: center; padding: 40px; }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .interns-grid { grid-template-columns: 1fr; }
+        .buttons-section { flex-direction: column; }
+        .btn-3d { width: 100%; max-width: 280px; }
+
+        .toggle-switch {
+            font-size: 12px;
+        }
+
+        .toggle-slider {
+            width: 40px;
+            height: 20px;
+        }
+
+        .toggle-slider:before {
+            height: 16px;
+            width: 16px;
+        }
+
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+    }
+</style>
+
+{% endblock %}

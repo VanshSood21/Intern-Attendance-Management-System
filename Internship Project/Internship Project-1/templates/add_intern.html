@@ -1,0 +1,951 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    /* Pleasant Background Gradient */
+    body {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        margin: 0;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    :root {
+        --primary-color: #4299e1;
+        --primary-hover: #3182ce;
+        --secondary-color: #e2e8f0;
+        --secondary-hover: #cbd5e0;
+        --shadow-sm: 0 1px 3px rgba(0,0,0,0.1);
+        --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+        --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
+        --transition: all 0.3s ease;
+    }
+
+    .page-header {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        animation: fadeInUp 0.6s ease-out forwards;
+    }
+
+    .page-header:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .page-title {
+        font-size: 32px;
+        color: #2d3748;
+        font-weight: 700;
+        margin: 0;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: gradientShift 3s ease-in-out infinite;
+    }
+
+    .page-subtitle {
+        color: #4a5568;
+        margin-top: 8px;
+        font-size: 16px;
+        animation: slideInFromLeft 0.8s ease-out forwards;
+        animation-delay: 0.2s;
+        opacity: 0;
+        animation-fill-mode: forwards;
+    }
+
+    .form-container {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 30px;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .form-column {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        gap: 25px;
+        animation: fadeInUp 0.6s ease-out forwards;
+        animation-delay: 0.2s;
+        opacity: 0;
+        animation-fill-mode: forwards;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .form-column:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .form-column:nth-child(2) {
+        animation-delay: 0.4s;
+    }
+
+    .form-group {
+        margin-bottom: 0;
+        animation: slideInFromRight 0.6s ease-out forwards;
+        animation-delay: calc(0.6s + var(--i) * 0.1s);
+        opacity: 0;
+        animation-fill-mode: forwards;
+    }
+
+    .form-group:nth-child(1) { --i: 0; }
+    .form-group:nth-child(2) { --i: 1; }
+    .form-group:nth-child(3) { --i: 2; }
+    .form-group:nth-child(4) { --i: 3; }
+    .form-group:nth-child(5) { --i: 4; }
+
+    .form-column:nth-child(2) .form-group {
+        animation: slideInFromLeft 0.6s ease-out forwards;
+        animation-delay: calc(0.8s + var(--i) * 0.1s);
+        opacity: 0;
+        animation-fill-mode: forwards;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 10px;
+        font-weight: 600;
+        color: #4a5568;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        transition: all 0.3s ease;
+    }
+
+    .form-group:hover .form-label {
+        color: #667eea;
+        transform: translateY(-2px);
+    }
+
+    /* 3D Form Inputs */
+    .form-input {
+        width: 100%;
+        padding: 15px 20px;
+        border: 2px solid rgba(102, 126, 234, 0.2);
+        border-radius: 15px;
+        background: linear-gradient(145deg, #ffffff, #f8fafc);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow:
+            inset 0 2px 4px rgba(0, 0, 0, 0.05),
+            0 4px 15px rgba(0, 0, 0, 0.08);
+        font-size: 15px;
+        color: #2d3748;
+        position: relative;
+        box-sizing: border-box;
+    }
+
+    .form-input:focus {
+        outline: none;
+        border-color: #667eea;
+        background: linear-gradient(145deg, #ffffff, #ffffff);
+        box-shadow:
+            inset 0 2px 4px rgba(102, 126, 234, 0.1),
+            0 8px 25px rgba(102, 126, 234, 0.2),
+            0 0 0 3px rgba(102, 126, 234, 0.1);
+        transform: translateY(-2px);
+        animation: focusGlow 0.6s ease-in-out;
+    }
+
+    .form-input:hover {
+        border-color: rgba(102, 126, 234, 0.4);
+        box-shadow:
+            inset 0 2px 4px rgba(0, 0, 0, 0.05),
+            0 6px 20px rgba(0, 0, 0, 0.12);
+        transform: translateY(-1px);
+    }
+
+    .form-input::placeholder {
+        color: #9ca3af;
+        font-style: italic;
+        transition: all 0.3s ease;
+    }
+
+    .form-input:focus::placeholder {
+        color: #667eea;
+        transform: translateY(-2px);
+    }
+
+    /* Enhanced Select Styling */
+    select.form-input {
+        appearance: none;
+        background-image: linear-gradient(145deg, #ffffff, #f8fafc), url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667eea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        background-repeat: no-repeat, no-repeat;
+        background-position: 0 0, right 15px center;
+        background-size: 100% 100%, 16px;
+        cursor: pointer;
+    }
+
+    /* 3D Buttons */
+    .btn {
+        padding: 15px 30px;
+        border: none;
+        border-radius: 25px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        text-decoration: none;
+        position: relative;
+        overflow: hidden;
+        min-width: 160px;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: left 0.5s ease;
+    }
+
+    .btn:hover::before {
+        left: 100%;
+    }
+
+    .btn:hover {
+        transform: translateY(-3px) scale(1.05);
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+        animation: buttonBounce 0.6s ease-in-out;
+    }
+
+    .btn:active {
+        transform: translateY(-1px) scale(1.02);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        animation: buttonPress 0.2s ease-in-out;
+    }
+
+    .btn-primary {
+        background: linear-gradient(145deg, #667eea, #764ba2);
+        color: white;
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-primary:hover {
+        background: linear-gradient(145deg, #764ba2, #667eea);
+        box-shadow: 0 15px 35px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+        background: linear-gradient(145deg, #e2e8f0, #cbd5e1);
+        color: #475569;
+        box-shadow: 0 8px 25px rgba(148, 163, 184, 0.3);
+    }
+
+    .btn-secondary:hover {
+        background: linear-gradient(145deg, #cbd5e1, #94a3b8);
+        box-shadow: 0 15px 35px rgba(148, 163, 184, 0.4);
+    }
+
+    .button-group {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-top: auto;
+        padding-top: 30px;
+        animation: slideInFromBottom 0.6s ease-out forwards;
+        animation-delay: 1.3s;
+        opacity: 0;
+        animation-fill-mode: forwards;
+    }
+
+    .button-group .btn:first-child {
+        margin-right: auto;
+    }
+
+    .button-group .btn:last-child {
+        margin-left: auto;
+    }
+
+    #end_date {
+        background: linear-gradient(145deg, #f8f9fa, #e9ecef);
+        font-weight: 500;
+    }
+
+    /* Error feedback styling */
+    .input-error {
+        border-color: #e53e3e !important;
+        box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.1) !important;
+        animation: shakeX 0.5s ease-in-out;
+    }
+
+    .error-message {
+        color: #e53e3e;
+        font-size: 12px;
+        margin-top: 5px;
+        display: none;
+        animation: fadeInUp 0.3s ease-out forwards;
+    }
+
+    /* Success feedback styling */
+    .input-success {
+        border-color: #48bb78 !important;
+        box-shadow: 0 0 0 3px rgba(72, 187, 120, 0.1) !important;
+        animation: successPulse 0.8s ease-in-out;
+    }
+
+    .success-indicator {
+        color: #48bb78;
+        font-size: 12px;
+        margin-top: 5px;
+        display: none;
+        animation: fadeInUp 0.3s ease-out forwards;
+    }
+
+    @media (max-width: 768px) {
+        .form-container {
+            grid-template-columns: 1fr;
+            padding: 0 15px;
+        }
+
+        .button-group {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .button-group .btn:first-child,
+        .button-group .btn:last-child {
+            margin: 0;
+        }
+
+        .btn {
+            width: 100%;
+            text-align: center;
+            min-width: auto;
+        }
+
+        .page-title {
+            font-size: 24px;
+        }
+
+        .form-column {
+            padding: 20px;
+        }
+    }
+
+    /* Animations */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes slideInFromLeft {
+        from {
+            opacity: 0;
+            transform: translateX(-50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    @keyframes slideInFromRight {
+        from {
+            opacity: 0;
+            transform: translateX(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    @keyframes slideInFromBottom {
+        from {
+            opacity: 0;
+            transform: translateY(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes gradientShift {
+        0%, 100% {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        50% {
+            background: linear-gradient(45deg, #764ba2, #667eea);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+    }
+
+    @keyframes shakeX {
+        0%, 100% {
+            transform: translateX(0);
+        }
+        25% {
+            transform: translateX(-5px);
+        }
+        75% {
+            transform: translateX(5px);
+        }
+    }
+
+    @keyframes focusGlow {
+        0% {
+            box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4);
+        }
+        100% {
+            box-shadow: 0 0 0 10px rgba(102, 126, 234, 0);
+        }
+    }
+
+    @keyframes buttonBounce {
+        0%, 100% {
+            transform: translateY(-3px) scale(1.05);
+        }
+        50% {
+            transform: translateY(-5px) scale(1.08);
+        }
+    }
+
+    @keyframes buttonPress {
+        0% {
+            transform: translateY(-1px) scale(1.02);
+        }
+        50% {
+            transform: translateY(0) scale(1);
+        }
+        100% {
+            transform: translateY(-1px) scale(1.02);
+        }
+    }
+
+    @keyframes successPulse {
+        0% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(72, 187, 120, 0.4);
+        }
+        50% {
+            transform: scale(1.02);
+            box-shadow: 0 0 0 10px rgba(72, 187, 120, 0.1);
+        }
+        100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(72, 187, 120, 0);
+        }
+    }
+
+    @keyframes pulse {
+        0%, 100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.5;
+        }
+    }
+
+    @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% {
+            transform: translateY(0);
+        }
+        40% {
+            transform: translateY(-10px);
+        }
+        60% {
+            transform: translateY(-5px);
+        }
+    }
+
+    @keyframes spin {
+        from {
+            transform: rotate(0deg);
+        }
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Custom scrollbar for select */
+    .form-input::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .form-input::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.1);
+        border-radius: 10px;
+    }
+
+    .form-input::-webkit-scrollbar-thumb {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 10px;
+    }
+</style>
+
+<div class="page-header">
+    <h1 class="page-title">Add Intern</h1>
+    <p class="page-subtitle">Register a new intern in the system</p>
+</div>
+
+<form method="POST" action="{{ url_for('add_intern') }}" id="internForm">
+    <div class="form-container">
+        <div class="form-column">
+            <div class="form-group">
+                <label class="form-label" for="name">Full Name *</label>
+                <input type="text" class="form-input" id="name" name="name" required
+                       pattern="[A-Za-z\s]+" title="Please enter only letters and spaces">
+                <div class="error-message" id="name-error">Only letters and spaces are allowed</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="email">Email Address *</label>
+                <input type="email" class="form-input" id="email" name="email" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="phone">Phone Number *</label>
+                <input type="tel" class="form-input" id="phone" name="phone" required maxlength="10"
+                       pattern="[0-9]{10}" title="Please enter exactly 10 digits">
+                <div class="error-message" id="phone-error">Only numbers are allowed (10 digits)</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="department">Department *</label>
+                <select class="form-input" id="department" name="department" required>
+                    <option value="">Select Department</option>
+                    <option value="IT">IT</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Sales">Sales</option>
+                    <option value="HR">HR</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Operations">Operations</option>
+                    <option value="Design">Design</option>
+                    <option value="Product">Product</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="college">College/University *</label>
+                <input type="text" class="form-input" id="college" name="college" required
+                       placeholder="Enter college or university name">
+                <div class="error-message" id="college-error">Please enter a valid college name</div>
+            </div>
+        </div>
+
+        <div class="form-column">
+            <div class="form-group">
+                <label class="form-label" for="degree">Degree/Course *</label>
+                <input type="text" class="form-input" id="degree" name="degree" required
+                       placeholder="e.g., Bachelor of Computer Science, MBA, etc.">
+                <div class="error-message" id="degree-error">Please enter a valid degree or course</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="start_date">Start Date *</label>
+                <input type="date" class="form-input" id="start_date" name="start_date" required onchange="calculateEndDate()">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="internship_days">Internship Duration (Days) *</label>
+                <input type="number" class="form-input" id="internship_days" name="internship_days" required min="1" max="365" onchange="calculateEndDate()" oninput="validateDuration()">
+                <div class="error-message" id="duration-error">Duration cannot exceed 365 days</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="end_date">End Date (Auto-calculated)</label>
+                <input type="date" class="form-input" id="end_date" name="end_date" readonly>
+                <div class="success-indicator" id="end-date-success">End date calculated successfully!</div>
+            </div>
+
+            <div class="button-group">
+                <button type="submit" class="btn btn-primary">Add Intern</button>
+                <a href="{{ url_for('view_interns') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+    function calculateEndDate() {
+        const startDateInput = document.getElementById('start_date');
+        const daysInput = document.getElementById('internship_days');
+        const endDateInput = document.getElementById('end_date');
+        const successIndicator = document.getElementById('end-date-success');
+
+        if (startDateInput.value && daysInput.value) {
+            const startDate = new Date(startDateInput.value);
+            const days = parseInt(daysInput.value);
+
+            if (!isNaN(days) && days > 0) {
+                const endDate = new Date(startDate);
+                endDate.setDate(startDate.getDate() + days);
+
+                // Format as YYYY-MM-DD for the date input
+                const formattedDate = endDate.toISOString().split('T')[0];
+                endDateInput.value = formattedDate;
+
+                // Add visual feedback
+                endDateInput.classList.add('input-success');
+                successIndicator.style.display = 'block';
+
+                endDateInput.animate([
+                    { backgroundColor: 'rgba(74, 222, 128, 0.3)' },
+                    { backgroundColor: '#f8f9fa' }
+                ], {
+                    duration: 1000,
+                    easing: 'ease-out'
+                });
+
+                // Hide success indicator after 3 seconds
+                setTimeout(() => {
+                    successIndicator.style.display = 'none';
+                    endDateInput.classList.remove('input-success');
+                }, 3000);
+            }
+        } else {
+            // Clear end date if inputs are invalid
+            endDateInput.value = '';
+            endDateInput.classList.remove('input-success');
+            successIndicator.style.display = 'none';
+        }
+    }
+
+    // Name validation - restrict to letters and spaces only
+    function restrictNameInput() {
+        const nameInput = document.getElementById('name');
+        const errorMessage = document.getElementById('name-error');
+
+        // Prevent numbers and special characters from being typed
+        nameInput.addEventListener('keypress', function(e) {
+            // Allow only letters (a-z, A-Z) and spaces
+            if (!/[a-zA-Z\s]/.test(e.key) &&
+                // Allow special keys like backspace, delete, tab, etc.
+                !['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+
+        // Handle paste events - remove numbers and special characters
+        nameInput.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const paste = (e.clipboardData || window.clipboardData).getData('text');
+            const lettersOnly = paste.replace(/[^a-zA-Z\s]/g, '');
+            this.value = lettersOnly;
+            validateName();
+        });
+
+        // Real-time validation
+        nameInput.addEventListener('input', function(e) {
+            // Remove any numbers or special characters that might have been entered
+            this.value = this.value.replace(/[^a-zA-Z\s]/g, '');
+            validateName();
+        });
+
+        function validateName() {
+            const nameValue = nameInput.value.trim();
+            const isValid = /^[a-zA-Z\s]+$/.test(nameValue) && nameValue.length > 0;
+
+            if (nameValue.length > 0 && !isValid) {
+                nameInput.classList.add('input-error');
+                errorMessage.style.display = 'block';
+            } else {
+                nameInput.classList.remove('input-error');
+                errorMessage.style.display = 'none';
+            }
+        }
+    }
+
+    // College validation
+    function validateCollege() {
+        const collegeInput = document.getElementById('college');
+        const errorMessage = document.getElementById('college-error');
+        const collegeValue = collegeInput.value.trim();
+
+        if (collegeValue.length > 0 && collegeValue.length < 2) {
+            collegeInput.classList.add('input-error');
+            errorMessage.style.display = 'block';
+        } else {
+            collegeInput.classList.remove('input-error');
+            errorMessage.style.display = 'none';
+        }
+    }
+
+    // Degree validation
+    function validateDegree() {
+        const degreeInput = document.getElementById('degree');
+        const errorMessage = document.getElementById('degree-error');
+        const degreeValue = degreeInput.value.trim();
+
+        if (degreeValue.length > 0 && degreeValue.length < 2) {
+            degreeInput.classList.add('input-error');
+            errorMessage.style.display = 'block';
+        } else {
+            degreeInput.classList.remove('input-error');
+            errorMessage.style.display = 'none';
+        }
+    }
+
+    // Duration validation - limit to 365 days
+    function validateDuration() {
+        const daysInput = document.getElementById('internship_days');
+        const errorMessage = document.getElementById('duration-error');
+        const daysValue = parseInt(daysInput.value);
+
+        if (daysValue > 365) {
+            daysInput.value = 365; // Auto-correct to maximum
+            daysInput.classList.add('input-error');
+            errorMessage.style.display = 'block';
+
+            // Hide error after 3 seconds
+            setTimeout(() => {
+                daysInput.classList.remove('input-error');
+                errorMessage.style.display = 'none';
+            }, 3000);
+        } else if (daysValue < 1 && daysInput.value !== '') {
+            daysInput.value = 1; // Auto-correct to minimum
+        }
+
+        // Recalculate end date after validation
+        calculateEndDate();
+    }
+
+    // Phone number validation - restrict to numbers only
+    function restrictPhoneInput() {
+        const phoneInput = document.getElementById('phone');
+        const errorMessage = document.getElementById('phone-error');
+
+        // Prevent non-numeric characters from being typed
+        phoneInput.addEventListener('keypress', function(e) {
+            // Allow only numbers (0-9)
+            if (!/[0-9]/.test(e.key) &&
+                // Allow special keys like backspace, delete, tab, etc.
+                !['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+
+        // Handle paste events - remove non-numeric characters
+        phoneInput.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const paste = (e.clipboardData || window.clipboardData).getData('text');
+            const numericOnly = paste.replace(/[^0-9]/g, '');
+            this.value = numericOnly.slice(0, 10); // Limit to 10 digits
+            validatePhone();
+        });
+
+        // Real-time validation
+        phoneInput.addEventListener('input', function(e) {
+            // Remove any non-numeric characters that might have been entered
+            this.value = this.value.replace(/[^0-9]/g, '');
+            validatePhone();
+        });
+
+        function validatePhone() {
+            const phoneValue = phoneInput.value;
+            const isValid = /^[0-9]{10}$/.test(phoneValue);
+
+            if (phoneValue.length > 0 && !isValid) {
+                phoneInput.classList.add('input-error');
+                errorMessage.style.display = 'block';
+            } else {
+                phoneInput.classList.remove('input-error');
+                errorMessage.style.display = 'none';
+            }
+        }
+    }
+
+    // Form validation before submission
+    function validateForm() {
+        const form = document.getElementById('internForm');
+        const nameInput = document.getElementById('name');
+        const phoneInput = document.getElementById('phone');
+        const collegeInput = document.getElementById('college');
+        const degreeInput = document.getElementById('degree');
+        const startDateInput = document.getElementById('start_date');
+        const daysInput = document.getElementById('internship_days');
+        const endDateInput = document.getElementById('end_date');
+
+        let isValid = true;
+        let errorMessage = '';
+
+        // Validate name
+        const nameValue = nameInput.value.trim();
+        if (!/^[a-zA-Z\s]+$/.test(nameValue) || nameValue.length === 0) {
+            nameInput.classList.add('input-error');
+            document.getElementById('name-error').style.display = 'block';
+            errorMessage += 'Please enter a valid name with only letters and spaces.\n';
+            isValid = false;
+        }
+
+        // Validate college
+        const collegeValue = collegeInput.value.trim();
+        if (collegeValue.length < 2) {
+            collegeInput.classList.add('input-error');
+            document.getElementById('college-error').style.display = 'block';
+            errorMessage += 'Please enter a valid college or university name.\n';
+            isValid = false;
+        }
+
+        //Validate degree
+        const degreeValue = degreeInput.value.trim();
+        if (degreeValue.length < 2) {
+            degreeInput.classList.add('input-error');
+            document.getElementById('degree-error').style.display = 'block';
+            errorMessage += 'Please enter a valid degree or course name.\n';
+            isValid = false;
+        }
+
+        // Validate phone
+        const phoneValue = phoneInput.value;
+        if (!/^[0-9]{10}$/.test(phoneValue)) {
+            phoneInput.classList.add('input-error');
+            document.getElementById('phone-error').style.display = 'block';
+            errorMessage += 'Please enter a valid 10-digit phone number.\n';
+            isValid = false;
+        }
+
+        // Validate dates and duration
+        if (!startDateInput.value) {
+            startDateInput.classList.add('input-error');
+            errorMessage += 'Please select a start date.\n';
+            isValid = false;
+        }
+
+        const daysValue = parseInt(daysInput.value);
+        if (!daysInput.value || daysValue < 1 || daysValue > 365) {
+            daysInput.classList.add('input-error');
+            errorMessage += 'Please enter a valid number of internship days (1-365).\n';
+            isValid = false;
+        }
+
+        // Ensure end date is calculated
+        if (!endDateInput.value) {
+            errorMessage += 'End date could not be calculated. Please check your inputs.\n';
+            isValid = false;
+        }
+
+        if (!isValid) {
+            alert(errorMessage);
+            return false;
+        }
+
+        return true;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize name input restrictions
+        restrictNameInput();
+
+        // Initialize phone input restrictions
+        restrictPhoneInput();
+
+        // Initialize college validation
+        const collegeInput = document.getElementById('college');
+        collegeInput.addEventListener('input', validateCollege);
+        collegeInput.addEventListener('blur', validateCollege);
+
+        // Initialize degree validation
+        const degreeInput = document.getElementById('degree');
+        degreeInput.addEventListener('input', validateDegree);
+        degreeInput.addEventListener('blur', validateDegree);
+
+        // Initialize duration validation
+        const daysInput = document.getElementById('internship_days');
+
+        // Prevent entering values > 365 during typing
+        daysInput.addEventListener('keypress', function(e) {
+            // Allow navigation keys
+            if (['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                return;
+            }
+
+            // Check if the resulting value would exceed 365
+            const currentValue = this.value;
+            const newValue = currentValue + e.key;
+
+            if (parseInt(newValue) > 365) {
+                e.preventDefault();
+            }
+        });
+
+        // Handle paste events for duration
+        daysInput.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const paste = (e.clipboardData || window.clipboardData).getData('text');
+            const numericValue = parseInt(paste);
+
+            if (!isNaN(numericValue)) {
+                this.value = Math.min(Math.max(numericValue, 1), 365);
+                validateDuration();
+            }
+        });
+
+        // Set minimum date to today
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('start_date').setAttribute('min', today);
+
+        // Add hover effects to inputs
+        const inputs = document.querySelectorAll('.form-input');
+        inputs.forEach(input => {
+            input.addEventListener('mouseenter', function() {
+                if (!this.classList.contains('input-error')) {
+                    this.style.transform = 'translateY(-2px)';
+                    this.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+                }
+            });
+
+            input.addEventListener('mouseleave', function() {
+                if (!this.classList.contains('input-error')) {
+                    this.style.transform = '';
+                    this.style.boxShadow = '';
+                }
+            });
+        });
+
+        // Form submission validation
+        const form = document.getElementById('internForm');
+        form.addEventListener('submit', function(e) {
+            if (!validateForm()) {
+                e.preventDefault();
+            }
+        });
+
+        // Clear error states on focus
+        const errorInputs = document.querySelectorAll('.form-input');
+        errorInputs.forEach(input => {
+            input.addEventListener('focus', function() {
+                this.classList.remove('input-error');
+                const errorMsg = this.parentNode.querySelector('.error-message');
+                if (errorMsg) {
+                    errorMsg.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

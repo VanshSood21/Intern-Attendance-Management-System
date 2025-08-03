@@ -1,0 +1,728 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Today's Attendance Records</h1>
+    <p class="page-subtitle">View attendance records for <span id="currentDate"></span></p>
+</div>
+
+<!-- Date Selection and Filter Section -->
+<div class="controls-section">
+    <div class="date-selection-container">
+        <label for="selectedDate" class="date-label">Select Date:</label>
+        <input type="date" id="selectedDate" class="date-input-main" onchange="filterBySelectedDate()" />
+    </div>
+
+    <div class="search-container">
+        <input type="text"
+               id="searchInput"
+               class="form-input"
+               placeholder="Search by intern name or department..."
+               onkeyup="searchTable()"
+               oninput="preventNumbers(this)">
+    </div>
+
+    <div class="filter-buttons">
+        <button onclick="filterByStatus('present')" class="filter-button present-filter">Present Today</button>
+        <button onclick="filterByStatus('absent')" class="filter-button absent-filter">Absent Today</button>
+        <button onclick="filterByStatus('not_clocked_out')" class="filter-button missed-filter">Not Punched Out</button>
+        <button onclick="clearFilters()" class="filter-button clear-filter">Show All</button>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="summary-stats">
+        <div class="stat-card present-stat">
+            <span class="stat-number" id="presentCount">0</span>
+            <span class="stat-label">Present</span>
+        </div>
+        <div class="stat-card absent-stat">
+            <span class="stat-number" id="absentCount">0</span>
+            <span class="stat-label">Absent</span>
+        </div>
+        <div class="stat-card missed-stat">
+            <span class="stat-number" id="notClockedOutCount">0</span>
+            <span class="stat-label">Not Punched Out</span>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="table" id="attendanceTable">
+        <thead>
+            <tr>
+                <th>📅 Date</th>
+                <th>👤 Name</th>
+                <th>🏢 Department</th>
+                <th>Status</th>
+                <th>Punch In</th>
+                <th>Punch Out</th>
+                <th>⏱️ Duration Hours</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for attendance, intern in attendance_records %}
+            <tr data-date="{{ attendance.date.strftime('%Y-%m-%d') }}">
+                <td>{{ attendance.date.strftime('%d-%m-%Y') }}</td>
+                <td>{{ intern.name }}</td>
+                <td>{{ intern.department }}</td>
+                <td>
+                    {% if attendance.missed_clockout %}
+                        <span class="status-badge status-missed-clockout">Missed Punch Out</span>
+                    {% elif attendance.check_in_time and not attendance.check_out_time %}
+                        <span class="status-badge status-clocked-in">Punched In</span>
+                    {% elif attendance.check_out_time %}
+                        <span class="status-badge status-present">Present</span>
+                    {% else %}
+                        <span class="status-badge status-absent">Absent</span>
+                    {% endif %}
+                </td>
+                <td>{{ attendance.check_in_time.strftime('%H:%M') if attendance.check_in_time else '-' }}</td>
+                <td>
+                    {% if attendance.check_out_time %}
+                        {{ attendance.check_out_time.strftime('%H:%M') }}
+                        {% if attendance.missed_clockout %}
+                            <span class="auto-clockout-indicator">(Auto)</span>
+                        {% endif %}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td class="duration-cell"
+                    data-checkin="{{ attendance.check_in_time.strftime('%H:%M') if attendance.check_in_time else '' }}"
+                    data-checkout="{{ attendance.check_out_time.strftime('%H:%M') if attendance.check_out_time else '' }}">
+                    -
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 40px;">No attendance records found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+// Initialize page with today's date
+document.addEventListener('DOMContentLoaded', function() {
+    setToday();
+    calculateAllDurations();
+    updateSummaryStats();
+});
+
+// Set today's date and filter
+function setToday() {
+    const today = new Date();
+    const todayString = today.toISOString().split('T')[0];
+    document.getElementById('selectedDate').value = todayString;
+
+    // Update the current date display
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('currentDate').textContent = today.toLocaleDateString('en-US', options);
+
+    filterBySelectedDate();
+}
+
+// Calculate duration between check-in and check-out
+function calculateDuration(checkIn, checkOut) {
+    if (!checkIn || !checkOut) {
+        return '-';
+    }
+
+    // Parse time strings (HH:MM format)
+    const [inHour, inMinute] = checkIn.split(':').map(Number);
+    const [outHour, outMinute] = checkOut.split(':').map(Number);
+
+    // Create date objects for calculation
+    const checkInTime = new Date();
+    checkInTime.setHours(inHour, inMinute, 0, 0);
+
+    const checkOutTime = new Date();
+    checkOutTime.setHours(outHour, outMinute, 0, 0);
+
+    // Handle cases where checkout is next day (past midnight)
+    if (checkOutTime < checkInTime) {
+        checkOutTime.setDate(checkOutTime.getDate() + 1);
+    }
+
+    // Calculate difference in milliseconds
+    const diffMs = checkOutTime - checkInTime;
+
+    // Convert to hours and minutes
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+
+    // Format as hours:minutes
+    if (diffHours === 0 && diffMinutes === 0) {
+        return '0:00';
+    } else if (diffHours === 0) {
+        return `0:${diffMinutes.toString().padStart(2, '0')}`;
+    } else {
+        return `${diffHours}:${diffMinutes.toString().padStart(2, '0')}`;
+    }
+}
+
+// Calculate durations for all rows
+function calculateAllDurations() {
+    const durationCells = document.querySelectorAll('.duration-cell');
+
+    durationCells.forEach(cell => {
+        const checkIn = cell.getAttribute('data-checkin');
+        const checkOut = cell.getAttribute('data-checkout');
+
+        const duration = calculateDuration(checkIn, checkOut);
+        cell.textContent = duration;
+
+        // Add styling based on duration
+        if (duration !== '-') {
+            const [hours] = duration.split(':').map(Number);
+            if (hours >= 8) {
+                cell.classList.add('full-time');
+            } else if (hours >= 4) {
+                cell.classList.add('part-time');
+            } else if (hours > 0) {
+                cell.classList.add('short-time');
+            }
+        }
+    });
+}
+
+// Prevent numerical input in search field
+function preventNumbers(input) {
+    input.value = input.value.replace(/[0-9]/g, '');
+}
+
+function searchTable() {
+    const input = document.getElementById("searchInput");
+    const filter = input.value.toLowerCase();
+    const table = document.getElementById("attendanceTable");
+    const tr = table.getElementsByTagName("tr");
+
+    for (let i = 1; i < tr.length; i++) {
+        if (tr[i].style.display === "none") continue; // Skip already filtered rows
+
+        const internName = tr[i].getElementsByTagName("td")[1].textContent.toLowerCase();
+        const department = tr[i].getElementsByTagName("td")[2].textContent.toLowerCase();
+
+        if (internName.includes(filter) || department.includes(filter)) {
+            tr[i].style.display = "";
+        } else {
+            tr[i].style.display = "none";
+        }
+    }
+    updateSummaryStats();
+}
+
+function filterByStatus(status) {
+    const table = document.getElementById("attendanceTable");
+    const tr = table.getElementsByTagName("tr");
+    const selectedDate = document.getElementById('selectedDate').value;
+
+    for (let i = 1; i < tr.length; i++) {
+        const row = tr[i];
+        const rowDate = row.getAttribute('data-date');
+
+        // Only show rows for the selected date
+        if (rowDate !== selectedDate) {
+            row.style.display = "none";
+            continue;
+        }
+
+        const statusCell = row.getElementsByTagName("td")[3].textContent.toLowerCase();
+
+        let shouldShow = false;
+
+        if (status === 'not_clocked_out') {
+            // Show people who are clocked in but haven't clocked out yet
+            // This includes both "Punched In" and "Missed Punch Out" statuses
+            shouldShow = statusCell.includes('punched in') || statusCell.includes('missed punch out');
+        } else if (status === 'present') {
+            // Only show people who have fully completed their day (clocked in and out)
+            shouldShow = statusCell.includes('present');
+        } else if (status === 'absent') {
+            shouldShow = statusCell.includes('absent');
+        }
+
+        if (shouldShow) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+    }
+    updateSummaryStats();
+}
+
+function clearFilters() {
+    document.getElementById("searchInput").value = "";
+    filterBySelectedDate(); // Show all records for the selected date
+    updateSummaryStats();
+}
+
+// Date Filter Functions
+function filterBySelectedDate() {
+    const dateInput = document.getElementById('selectedDate');
+    const selectedDateValue = dateInput.value;
+
+    if (!selectedDateValue) {
+        setToday();
+        return;
+    }
+
+    // Update the current date display
+    const selectedDate = new Date(selectedDateValue);
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('currentDate').textContent = selectedDate.toLocaleDateString('en-US', options);
+
+    const table = document.getElementById("attendanceTable");
+    const tr = table.getElementsByTagName("tr");
+
+    for (let i = 1; i < tr.length; i++) {
+        const row = tr[i];
+        const rowDate = row.getAttribute('data-date');
+
+        if (rowDate === selectedDateValue) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+    }
+    updateSummaryStats();
+}
+
+function updateSummaryStats() {
+    const table = document.getElementById("attendanceTable");
+    const tr = table.getElementsByTagName("tr");
+
+    let presentCount = 0;
+    let absentCount = 0;
+    let notClockedOutCount = 0;
+
+    for (let i = 1; i < tr.length; i++) {
+        const row = tr[i];
+        if (row.style.display === "none") continue;
+
+        const statusCell = row.getElementsByTagName("td")[3].textContent.toLowerCase();
+
+        if (statusCell.includes('punched in') || statusCell.includes('missed punch out')) {
+            notClockedOutCount++;
+        } else if (statusCell.includes('present')) {
+            presentCount++;
+        } else if (statusCell.includes('absent')) {
+            absentCount++;
+        }
+    }
+
+    document.getElementById('presentCount').textContent = presentCount;
+    document.getElementById('absentCount').textContent = absentCount;
+    document.getElementById('notClockedOutCount').textContent = notClockedOutCount;
+}
+</script>
+
+<style>
+    /* Pleasant Background Gradient */
+    body {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        margin: 0;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .page-header {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+
+    .page-header:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .page-title {
+        font-size: 32px;
+        color: #2d3748;
+        font-weight: 700;
+        margin: 0;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .page-subtitle {
+        color: #4a5568;
+        margin-top: 8px;
+        font-size: 16px;
+    }
+
+    .controls-section {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+
+    .date-selection-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 15px;
+        margin-bottom: 25px;
+        flex-wrap: wrap;
+    }
+
+    .date-label {
+        font-weight: 600;
+        color: #4a5568;
+        font-size: 16px;
+    }
+
+    .date-input-main {
+        padding: 12px 16px;
+        border: 2px solid rgba(102, 126, 234, 0.2);
+        border-radius: 8px;
+        font-size: 16px;
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(5px);
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .date-input-main:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+    }
+
+    .search-container {
+        margin-bottom: 25px;
+        text-align: center;
+    }
+
+    .form-input {
+        width: 100%;
+        max-width: 500px;
+        padding: 15px 20px;
+        border: 2px solid rgba(102, 126, 234, 0.2);
+        border-radius: 25px;
+        font-size: 16px;
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(5px);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    }
+
+    .form-input:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+        transform: translateY(-2px);
+        background: rgba(255, 255, 255, 1);
+    }
+
+    .form-input::placeholder {
+        color: #9ca3af;
+        font-style: italic;
+    }
+
+    .filter-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 25px;
+    }
+
+    .filter-button {
+        padding: 14px 28px;
+        border: none;
+        border-radius: 25px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+        position: relative;
+        overflow: hidden;
+        min-width: 120px;
+        text-align: center;
+    }
+
+    .filter-button:hover {
+        transform: translateY(-3px) scale(1.05);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .filter-button:active {
+        transform: translateY(-1px) scale(1.02);
+    }
+
+    .present-filter {
+        background: linear-gradient(145deg, #28a745, #20c997);
+        color: white;
+    }
+
+    .absent-filter {
+        background: linear-gradient(145deg, #dc3545, #fd7e14);
+        color: white;
+    }
+
+    .missed-filter {
+        background: linear-gradient(145deg, #e83e8c, #fd7e14);
+        color: white;
+    }
+
+    .clear-filter {
+        background: linear-gradient(145deg, #ffc107, #e0a800);
+        color: #212529;
+    }
+
+    /* Summary Stats */
+    .summary-stats {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+
+    .stat-card {
+        background: rgba(255, 255, 255, 0.9);
+        padding: 20px;
+        border-radius: 15px;
+        text-align: center;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        min-width: 120px;
+        border-left: 4px solid;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+    }
+
+    .present-stat {
+        border-left-color: #28a745;
+    }
+
+    .absent-stat {
+        border-left-color: #dc3545;
+    }
+
+    .missed-stat {
+        border-left-color: #e83e8c;
+    }
+
+    .stat-number {
+        display: block;
+        font-size: 32px;
+        font-weight: 700;
+        color: #2d3748;
+        margin-bottom: 5px;
+    }
+
+    .stat-label {
+        font-size: 14px;
+        color: #6b7280;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .table-container {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        overflow: hidden;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        margin-bottom: 30px;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        background: transparent;
+    }
+
+    .table th, .table td {
+        padding: 15px 20px;
+        text-align: left;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+    }
+
+    .table th {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        font-weight: 600;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+    /* Duration column styling */
+    .duration-cell {
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .duration-cell.full-time {
+        color: #28a745;
+        background: rgba(40, 167, 69, 0.1);
+        border-radius: 8px;
+    }
+
+    .duration-cell.part-time {
+        color: #ffc107;
+        background: rgba(255, 193, 7, 0.1);
+        border-radius: 8px;
+    }
+
+    .duration-cell.short-time {
+        color: #fd7e14;
+        background: rgba(253, 126, 20, 0.1);
+        border-radius: 8px;
+    }
+
+    .status-badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        color: white;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        transition: all 0.3s ease;
+        display: inline-block;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .status-clocked-in {
+        background: linear-gradient(135deg, #ffc107, #fd7e14);
+    }
+
+    .status-present {
+        background: linear-gradient(135deg, #28a745, #20c997);
+    }
+
+    .status-absent {
+        background: linear-gradient(135deg, #dc3545, #fd7e14);
+    }
+
+    .status-missed-clockout {
+        background: linear-gradient(135deg, #e83e8c, #fd7e14);
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+    }
+
+    .auto-clockout-indicator {
+        font-size: 11px;
+        color: #6b7280;
+        font-style: italic;
+        margin-left: 5px;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .date-selection-container {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .filter-buttons {
+            justify-content: space-around;
+            gap: 10px;
+        }
+
+        .filter-button {
+            flex: 1;
+            min-width: 100px;
+            max-width: 130px;
+            padding: 12px 16px;
+        }
+
+        .form-input {
+            max-width: 100%;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .page-title {
+            font-size: 24px;
+        }
+
+        .controls-section {
+            padding: 20px;
+        }
+
+        .summary-stats {
+            gap: 15px;
+        }
+
+        .stat-card {
+            min-width: 100px;
+            padding: 15px;
+        }
+
+        .stat-number {
+            font-size: 24px;
+        }
+
+        .table th, .table td {
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+    }
+
+    /* Animations */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Scrollbar Styling */
+    .table-container::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    .table-container::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.1);
+        border-radius: 10px;
+    }
+
+    .table-container::-webkit-scrollbar-thumb {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 10px;
+    }
+
+    .table-container::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(135deg, #764ba2, #667eea);
+    }
+</style>
+
+{% endblock %}

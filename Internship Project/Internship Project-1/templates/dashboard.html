@@ -1,0 +1,961 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Dashboard Overview</h1>
+    <p class="page-subtitle">Monitor attendance and manage data</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_interns }}</div>
+        <div class="stat-label">Total Interns</div>
+        <a href="{{ url_for('view_interns') }}" class="btn-3d total-interns-btn">View Details</a>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.present_today }}</div>
+        <div class="stat-label">Present Today</div>
+        <a href="{{ url_for('view_attendance') }}"  class="btn-3d present-btn">View Details</a>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.absent_today }}</div>
+        <div class="stat-label">Absent Today</div>
+        <a href="{{ url_for('view_attendance') }}"  class="btn-3d absent-btn">View Details</a>
+    </div>
+</div>
+
+<div class="analytics-section">
+    <div class="section-header">
+        <h2 class="section-title">Attendance Analytics</h2>
+        <p class="section-subtitle">Visual insights into intern attendance patterns</p>
+    </div>
+
+    <div id="loadingIndicator" class="loading-indicator">
+        <div class="spinner"></div>
+        <p>Loading attendance data...</p>
+    </div>
+
+    <div id="chartsContainer" class="charts-grid" style="display: none;">
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Today's Attendance Distribution</h3>
+            </div>
+            <div class="chart-3d">
+                <canvas id="attendancePieChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Weekly Attendance Trend</h3>
+            </div>
+            <div class="chart-3d">
+                <canvas id="weeklyTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportContainer" class="analytics-report" style="display: none;">
+        <div class="report-header">
+            <h3>Detailed Analytics Report</h3>
+        </div>
+        <div class="report-grid">
+            <div class="report-card present-report">
+                <div class="report-icon">✓</div>
+                <div class="report-content">
+                    <h4>Present Interns</h4>
+                    <div class="report-value" id="presentCount">0</div>
+                    <div class="report-percentage" id="presentPercentage">0%</div>
+                    <div class="report-details">
+                        <div class="intern-list" id="presentList">
+                            </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="report-card absent-report">
+                <div class="report-icon">✗</div>
+                <div class="report-content">
+                    <h4>Absent Interns</h4>
+                    <div class="report-value" id="absentCount">0</div>
+                    <div class="report-percentage" id="absentPercentage">0%</div>
+                    <div class="report-details">
+                        <div class="intern-list" id="absentList">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="report-insights">
+            <h4>Key Insights</h4>
+            <div class="insights-grid" id="insightsGrid">
+                </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Pleasant Background Gradient */
+body {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+ .logout-btn {
+    background: linear-gradient(145deg, #dc3545, #c82333);
+    color: white;
+    padding: 10px 20px;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 30px;
+    box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+    transition: all 0.3s ease;
+    margin-top: 10px;
+    display: inline-block; /* Ensures proper rendering */
+}
+
+.logout-btn:hover {
+    background: linear-gradient(145deg, #c82333, #FF0000);
+    box-shadow: 0 6px 20px rgba(255, 0, 0, 0.5);
+    transform: translateY(-2px);
+}
+
+.logout-btn:active {
+    transform: translateY(0px);
+    box-shadow: 0 2px 8px rgba(220, 53, 69, 0.4);
+}
+
+.logout-btn:focus {
+    outline: 2px solid #dc3545;
+    outline-offset: 2px;
+}
+
+
+    .page-header {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+}
+
+.page-header:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+}
+
+.page-title {
+    font-size: 32px;
+    color: #2d3748;
+    font-weight: 700;
+    margin: 0;
+    background: linear-gradient(45deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.page-subtitle {
+    color: #4a5568;
+    margin-top: 8px;
+    font-size: 16px;
+}
+
+/* Statistics Grid Section */
+.stats-grid {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    margin: 20px 0;
+    gap: 20px;
+}
+
+.stat-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    padding: 25px;
+    flex: 1 1 250px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 160px;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.stat-card:hover {
+    transform: translateY(-10px) scale(1.02);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    background: rgba(255, 255, 255, 1);
+}
+
+.stat-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: #333;
+    transition: all 0.3s ease;
+}
+
+.stat-label {
+    font-size: 16px;
+    color: #666;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    margin-bottom: 7px;
+}
+
+/* Button Styles */
+    .btn-3d {
+        background: red;
+        border: none;
+        color: white;
+        padding: 16px 32px;
+        text-align: center;
+        display: flex;
+        align-items: center;          /* vertically centers content */
+        justify-content: center;      /* horizontally centers content */
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        border-radius: 30px;
+        box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        box-sizing: border-box;
+        height: 60px; /* ✅ Add fixed height if needed for centering */
+        text-decoration: none;
+    }
+
+
+.btn-3d.total-interns-btn {
+    background: linear-gradient(300deg, #0000FF, #ff4d4d);
+}
+.btn-3d.present-btn {
+    background: linear-gradient(145deg, #28a745, #218838);
+}
+
+.btn-3d.absent-btn {
+    background: linear-gradient(145deg, #dc3545, #c82333);
+}
+
+/* Loading Components */
+.loading-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    margin-bottom: 30px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 15px;
+}
+
+.loading-indicator p {
+    color: #4a5568;
+    font-size: 16px;
+    margin: 0;
+}
+
+/* Animations */
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Analytics Section */
+.analytics-section {
+    margin-top: 40px;
+    animation: fadeInUp 0.8s ease-out forwards;
+    animation-delay: 0.4s;
+    opacity: 0;
+}
+
+.section-header {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    text-align: center;
+}
+    .section-title {
+        font-size: 28px;
+        color: #2d3748;
+        font-weight: 700;
+        margin: 0;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .section-subtitle {
+        color: #4a5568;
+        margin-top: 8px;
+        font-size: 14px;
+    }
+
+    .charts-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px;
+        margin-bottom: 40px;
+    }
+
+    .chart-container {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .chart-container:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .chart-header h3 {
+        color: #2d3748;
+        font-size: 20px;
+        font-weight: 600;
+        margin: 0 0 20px 0;
+        text-align: center;
+    }
+
+    .chart-3d {
+        position: relative;
+        height: 300px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .chart-3d canvas {
+        max-width: 100%;
+        max-height: 100%;
+        filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.2));
+    }
+
+    /* Analytics Report Styles */
+    .analytics-report {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .report-header h3 {
+        color: #2d3748;
+        font-size: 24px;
+        font-weight: 600;
+        margin: 0 0 25px 0;
+        text-align: center;
+    }
+
+    .report-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+        margin-bottom: 30px;
+    }
+
+    .report-card {
+        background: rgba(255, 255, 255, 0.8);
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        border-left: 4px solid;
+        position: relative;
+        transform-style: preserve-3d;
+    }
+
+    .report-card:hover {
+        transform: translateY(-3px) rotateX(5deg);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+    }
+
+    .present-report {
+        border-left-color: #28a745;
+    }
+
+    .absent-report {
+        border-left-color: #dc3545;
+    }
+
+    .report-icon {
+        font-size: 24px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        margin-bottom: 15px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .present-report .report-icon {
+        background: linear-gradient(145deg, #28a745, #20c997);
+    }
+
+    .absent-report .report-icon {
+        background: linear-gradient(145deg, #dc3545, #fd7e14);
+    }
+
+    .report-content h4 {
+        color: #2d3748;
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0 0 10px 0;
+    }
+
+    .report-value {
+        font-size: 32px;
+        font-weight: bold;
+        color: #333;
+        line-height: 1;
+    }
+
+    .report-percentage {
+        font-size: 14px;
+        color: #666;
+        margin-top: 5px;
+        font-weight: 500;
+    }
+
+    .report-details {
+        margin-top: 15px;
+    }
+
+    .intern-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .intern-tag {
+        background: linear-gradient(145deg, #28a745, #20c997);
+        color: white;
+        padding: 4px 12px;
+        border-radius: 15px;
+        font-size: 12px;
+        font-weight: 500;
+        box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3);
+    }
+
+    .intern-tag.absent {
+        background: linear-gradient(145deg, #dc3545, #fd7e14);
+        box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+    }
+
+    .report-insights {
+        border-top: 1px solid rgba(0, 0, 0, 0.1);
+        padding-top: 25px;
+    }
+
+    .report-insights h4 {
+        color: #2d3748;
+        font-size: 20px;
+        font-weight: 600;
+        margin: 0 0 20px 0;
+    }
+
+    .insights-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 15px;
+    }
+
+    .insight-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 15px;
+        background: rgba(255, 255, 255, 0.5);
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+    }
+
+    .insight-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    }
+
+    .insight-icon {
+        font-size: 20px;
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #667eea, #764ba2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .insight-text {
+        color: #4a5568;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    /* Error state */
+    .error-message {
+        background: rgba(220, 53, 69, 0.1);
+        border: 1px solid rgba(220, 53, 69, 0.3);
+        color: #dc3545;
+        padding: 15px;
+        border-radius: 10px;
+        text-align: center;
+        margin: 20px 0;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .stats-grid {
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-card {
+            width: 90%;
+            max-width: 350px;
+        }
+
+        .page-title {
+            font-size: 24px;
+        }
+
+        .charts-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .report-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .insights-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* Subtle animation for the entire page */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .page-header, .stats-grid {
+        animation: fadeInUp 0.6s ease-out forwards;
+    }
+
+    .stats-grid {
+        animation-delay: 0.2s;
+    }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script>
+    let pieChart = null;
+    let barChart = null;
+
+    // Prevent going back to the previous page
+    window.history.pushState(null, '', window.location.href);
+    window.onpopstate = function() {
+        window.history.pushState(null, '', window.location.href);
+    };
+
+    // Function to fetch dashboard data from API
+    async function fetchDashboardData() {
+        try {
+            const response = await fetch('/api/dashboard-data');
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            if (!data.success) {
+                throw new Error(data.error || 'Failed to fetch data');
+            }
+
+            return data;
+        } catch (error) {
+            console.error('Error fetching dashboard data:', error);
+            throw error;
+        }
+    }
+
+    // Function to initialize charts with real data
+    async function initializeCharts() {
+        try {
+            const data = await fetchDashboardData();
+
+            // Hide loading indicator
+            document.getElementById('loadingIndicator').style.display = 'none';
+
+            // Show charts and report
+            document.getElementById('chartsContainer').style.display = 'grid';
+            document.getElementById('reportContainer').style.display = 'block';
+
+            // Initialize pie chart
+            initializePieChart(data.attendance);
+
+            // Initialize bar chart
+            initializeBarChart(data.weekly);
+
+            // Update report data
+            updateReportData(data);
+
+        } catch (error) {
+            console.error('Error initializing charts:', error);
+            showError('Failed to load attendance data. Please refresh the page.');
+        }
+    }
+
+    // Function to initialize pie chart
+    function initializePieChart(attendanceData) {
+        const pieCtx = document.getElementById('attendancePieChart').getContext('2d');
+
+        // Destroy existing chart if it exists
+        if (pieChart) {
+            pieChart.destroy();
+        }
+
+        pieChart = new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Present', 'Absent'],
+                datasets: [{
+                    data: [attendanceData.present, attendanceData.absent],
+                    backgroundColor: [
+                        'rgba(40, 167, 69, 0.8)',
+                        'rgba(220, 53, 69, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgba(40, 167, 69, 1)',
+                        'rgba(220, 53, 69, 1)'
+                    ],
+                    borderWidth: 3,
+                    hoverOffset: 15,
+                    cutout: '50%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const percentage = ((context.parsed / attendanceData.total) * 100).toFixed(1);
+                                return `${context.label}: ${context.parsed} (${percentage}%)`;
+                            }
+                        }
+                    }
+                },
+                animation: {
+                    animateRotate: true,
+                    animateScale: true,
+                    duration: 2000,
+                    easing: 'easeOutBounce'
+                }
+            }
+        });
+    }
+
+    // Function to initialize bar chart
+    function initializeBarChart(weeklyData) {
+        const barCtx = document.getElementById('weeklyTrendChart').getContext('2d');
+
+        // Destroy existing chart if it exists
+        if (barChart) {
+            barChart.destroy();
+        }
+
+        barChart = new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: weeklyData.labels,
+                datasets: [{
+                    label: 'Present',
+                    data: weeklyData.present,
+                    backgroundColor: 'rgba(40, 167, 69, 0.8)',
+                    borderColor: 'rgba(40, 167, 69, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                }, {
+                    label: 'Absent',
+                    data: weeklyData.absent,
+                    backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                    borderColor: 'rgba(220, 53, 69, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            font: {
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.1)'
+                        },
+                        ticks: {
+                            font: {
+                                weight: 'bold'
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            padding: 20,
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        }
+                    }
+                },
+                animation: {
+                    duration: 2000,
+                    easing: 'easeOutBounce'
+                }
+            }
+        });
+    }
+
+    // Function to generate key insights dynamically
+function generateKeyInsights(data) {
+    const insights = [];
+    const { attendance, weekly } = data;
+
+    // Attendance rate insight
+    if (attendance.total > 0) {
+        const attendanceRate = ((attendance.present / attendance.total) * 100).toFixed(1);
+        insights.push({
+            icon: '📈',
+            text: `Today's attendance rate is ${attendanceRate}%`
+        });
+    }
+
+    // Weekly trend insight
+    if (weekly.present && weekly.present.length > 0) {
+        const lastDay = weekly.present[weekly.present.length - 1];
+        const secondLastDay = weekly.present[weekly.present.length - 2] || lastDay;
+        const trend = lastDay > secondLastDay ? 'increasing' : lastDay < secondLastDay ? 'decreasing' : 'stable';
+        insights.push({
+            icon: trend === 'increasing' ? '📊' : trend === 'decreasing' ? '📉' : '📊',
+            text: `Attendance trend is ${trend} compared to yesterday`
+        });
+    }
+
+    // Total interns insight
+    if (attendance.total > 0) {
+        insights.push({
+            icon: '👥',
+            text: `Total of ${attendance.total} interns are registered`
+        });
+    }
+
+    // Present vs absent comparison
+    if (attendance.present >= attendance.absent) {
+        insights.push({
+            icon: '✅',
+            text: `More interns are present (${attendance.present}) than absent (${attendance.absent}) today`
+        });
+    } else {
+        insights.push({
+            icon: '⚠️',
+            text: `More interns are absent (${attendance.absent}) than present (${attendance.present}) today`
+        });
+    }
+
+    return insights;
+}
+
+    // Function to update report data
+    function updateReportData(data) {
+        const { attendance, present_interns, absent_interns } = data;
+
+        // Update present interns section
+        document.getElementById('presentCount').textContent = attendance.present;
+        const presentPercentage = attendance.total > 0 ? ((attendance.present / attendance.total) * 100).toFixed(0) : 0;
+        document.getElementById('presentPercentage').textContent = presentPercentage + '%';
+
+        // Update absent interns section
+        document.getElementById('absentCount').textContent = attendance.absent;
+        const absentPercentage = attendance.total > 0 ? ((attendance.absent / attendance.total) * 100).toFixed(0) : 0;
+        document.getElementById('absentPercentage').textContent = absentPercentage + '%';
+
+        // Update present interns list
+        const presentList = document.getElementById('presentList');
+        presentList.innerHTML = '';
+        present_interns.forEach(intern => {
+            const tag = document.createElement('span');
+            tag.className = 'intern-tag';
+            tag.textContent = intern;
+            presentList.appendChild(tag);
+        });
+
+        // Update absent interns list
+        const absentList = document.getElementById('absentList');
+        absentList.innerHTML = '';
+        absent_interns.forEach(intern => {
+            const tag = document.createElement('span');
+            tag.className = 'intern-tag absent';
+            tag.textContent = intern;
+            absentList.appendChild(tag);
+        });
+
+        // Generate and update insights dynamically
+        const insights = generateKeyInsights(data);
+        const insightsGrid = document.getElementById('insightsGrid');
+        insightsGrid.innerHTML = '';
+        insights.forEach(insight => {
+            const insightDiv = document.createElement('div');
+            insightDiv.className = 'insight-item';
+            insightDiv.innerHTML = `
+                <div class="insight-icon">${insight.icon}</div>
+                <div class="insight-text">${insight.text}</div>
+            `;
+            insightsGrid.appendChild(insightDiv);
+        });
+    }
+
+    // Function to show error message
+    function showError(message) {
+        document.getElementById('loadingIndicator').style.display = 'none';
+
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'error-message';
+        errorDiv.innerHTML = `
+            <strong>Error:</strong> ${message}
+                       <br><button onclick="location.reload()" style="margin-top: 10px; padding: 8px 16px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;">Retry</button>
+        `;
+
+        document.querySelector('.analytics-section').appendChild(errorDiv);
+    }
+
+    // Function to refresh dashboard data
+    async function refreshDashboard() {
+        document.getElementById('loadingIndicator').style.display = 'flex';
+        document.getElementById('chartsContainer').style.display = 'none';
+        document.getElementById('reportContainer').style.display = 'none';
+
+        // Remove any existing error messages
+        const errorMessages = document.querySelectorAll('.error-message');
+        errorMessages.forEach(msg => msg.remove());
+
+        await initializeCharts();
+    }
+
+    // Initialize charts when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeCharts();
+
+        // Set up auto-refresh every 5 minutes (300000 ms)
+        setInterval(refreshDashboard, 300000);
+    });
+
+    // Add refresh button functionality to existing buttons
+    document.addEventListener('DOMContentLoaded', function() {
+        const presentBtn = document.querySelector('.present-btn');
+        const absentBtn = document.querySelector('.absent-btn');
+
+        if (presentBtn) {
+            presentBtn.addEventListener('click', function() {
+                // You can add functionality to show detailed present interns view
+                console.log('Present interns button clicked');
+            });
+        }
+
+        if (absentBtn) {
+            absentBtn.addEventListener('click', function() {
+                // You can add functionality to show detailed absent interns view
+                console.log('Absent interns button clicked');
+            });
+        }
+    });
+</script>
+
+{% endblock %}
